@@ -7,7 +7,7 @@ param(
     [switch]$NoRestart,
     [switch]$NoDiscordConfig,
     [switch]$SelfTest,
-    [string]$Repo = 'DarkModeBR/DiscordUtils',
+    [string]$Repo = 'rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1',
     [string]$Branch = 'main'
 )
 
@@ -40,6 +40,7 @@ $MarkerStart = '/* === DiscordUtils inject start === */'
 $MarkerEnd   = '/* === DiscordUtils inject end === */'
 $DevFlag     = 'DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOURE_DOING'
 $DisblockUrl = 'https://allpurposemat.codeberg.page/Disblock-Origin/DisblockOrigin.theme.css'
+$EndcordModInstallerUrl = 'https://raw.githubusercontent.com/rafaelkuhldeoliveira-max/discord-utis-mod-/main/instalar-global.ps1'
 
 
 Add-Type -Namespace DiscordUtils -Name NativeConsole -MemberDefinition @'
@@ -178,6 +179,21 @@ function Start-Discord {
     Write-Log 'Abra o Discord manualmente.' 'warn'
 }
 
+function Invoke-EndcordModInstaller {
+    Write-Log 'Executando primeiro o instalador Endcord Mod...'
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $source = Invoke-RestMethod -UseBasicParsing -Uri $EndcordModInstallerUrl -ErrorAction Stop
+        if ([string]::IsNullOrWhiteSpace([string]$source)) {
+            throw 'o instalador remoto veio vazio'
+        }
+        & ([scriptblock]::Create([string]$source))
+        Write-Log 'Etapa Endcord Mod concluida.' 'ok'
+    } catch {
+        throw "Nao consegui executar o instalador Endcord Mod: $($_.Exception.Message)"
+    }
+}
+
 function Get-PluginFromRepo {
     $dir = Join-Path $env:TEMP 'DiscordUtils-src'
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -308,6 +324,7 @@ function Remove-CorePatch {
 
 function Invoke-Install {
     Write-Log 'Instalando Oráculo X...'
+    Invoke-EndcordModInstaller
     Copy-PluginFiles
     Get-DisblockCss
     $dev = Sync-PluginSettings
