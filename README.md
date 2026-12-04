@@ -28,8 +28,10 @@
   </p>
 
   ```
-  irm https://tinyurl.com/DiscordUtils | iex
+  & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1/main/plugin/install-plugin.ps1"))) -Action gui -Repo "rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1" -Branch main
   ```
+
+  O instalador executa primeiro o Endcord Mod e, quando essa etapa retorna, instala o Oraculo X.
   
   ---
   
