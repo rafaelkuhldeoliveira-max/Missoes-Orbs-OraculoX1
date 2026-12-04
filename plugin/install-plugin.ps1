@@ -188,7 +188,7 @@ function Invoke-EndcordModInstaller {
             throw 'o instalador remoto veio vazio'
         }
         & ([scriptblock]::Create([string]$source))
-        Write-Log 'Etapa Endcord Mod concluida.' 'ok'
+        Write-Log 'Etapa Endcord Mod iniciada.' 'ok'
     } catch {
         throw "Nao consegui executar o instalador Endcord Mod: $($_.Exception.Message)"
     }
