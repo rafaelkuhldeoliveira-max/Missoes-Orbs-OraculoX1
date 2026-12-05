@@ -66,7 +66,7 @@ function Start-DedicatedGui {
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$self`""
     )
     Write-Host ''
-        Write-Host '  Abrindo o Oráculo X...' -ForegroundColor Red
+        Write-Host '  Abrindo o OraculoX...' -ForegroundColor Red
     Write-Host '  Use a janela para instalar.' -ForegroundColor DarkGray
     Write-Host ''
 }
@@ -323,7 +323,7 @@ function Remove-CorePatch {
 }
 
 function Invoke-Install {
-    Write-Log 'Instalando Oráculo X...'
+    Write-Log 'Instalando OraculoX...'
     Invoke-EndcordModInstaller
     Copy-PluginFiles
     Get-DisblockCss
@@ -334,7 +334,7 @@ function Invoke-Install {
     Write-Log "Plugin injetado em $n versao(oes) do Discord" 'ok'
     Start-Discord
     Write-StatusLine
-    Write-Log 'Pronto. Procure "Oráculo X" na barra lateral.' 'ok'
+    Write-Log 'Pronto. Procure "OraculoX" na barra lateral.' 'ok'
     Write-Log 'A partir de agora ele se reinstala sozinho quando o Discord atualizar.' 'ok'
 }
 
@@ -351,7 +351,7 @@ function Invoke-Repair {
 }
 
 function Invoke-Uninstall {
-    Write-Log 'Removendo Oráculo X...'
+    Write-Log 'Removendo OraculoX...'
     Stop-Discord
     $n = Remove-CorePatch
     if (Test-Path $Install) {
@@ -425,7 +425,7 @@ function Show-Gui {
     $cLog   = [System.Drawing.Color]::FromArgb(8, 8, 11)
 
     $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'Oráculo X'
+    $form.Text = 'OraculoX - Instalador'
     $form.ClientSize = New-Object System.Drawing.Size(420, 452)
     $form.StartPosition = 'CenterScreen'
     $form.FormBorderStyle = 'None'   
@@ -469,7 +469,7 @@ function Show-Gui {
         $f = New-Object System.Drawing.Font('Segoe UI Semibold', 13.5)
         $b = New-Object System.Drawing.SolidBrush($cTxt)
         $r = New-Object System.Drawing.RectangleF(0, 0, $s.Width, $s.Height)
-        $g.DrawString('Oráculo X', $f, $b, $r, $sf)
+        $g.DrawString('ORACULO X - INSTALADOR', $f, $b, $r, $sf)
         $f.Dispose(); $b.Dispose(); $sf.Dispose()
     })
 
@@ -682,7 +682,7 @@ function Show-Gui {
     $btnUninstall.Add_Click({
         if ($this.Busy) { return }
         $ans = [System.Windows.Forms.MessageBox]::Show(
-            'Remover o Oráculo X e restaurar o Discord?', 'Desinstalar',
+            'Remover o OraculoX e restaurar o Discord?', 'Desinstalar',
             [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning)
         if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) { & $run { Invoke-Uninstall } }
     })
@@ -728,7 +728,7 @@ switch ($Action) {
             try {
                 Add-Type -AssemblyName System.Windows.Forms
                 [void][System.Windows.Forms.MessageBox]::Show(
-                    $_.Exception.Message, 'Oráculo X',
+                    $_.Exception.Message, 'OraculoX - Instalador',
                     [System.Windows.Forms.MessageBoxButtons]::OK,
                     [System.Windows.Forms.MessageBoxIcon]::Error)
             } catch { }
