@@ -41,7 +41,16 @@
   https://painel-acessos-site-monitoramento.vercel.app/
 
   As chaves são criadas no painel administrativo e validadas pelo backend do Vercel contra o Supabase.
+
+  O painel solicita o token raiz para administração. Para cada código, informe o Discord ID da pessoa e uma data de vencimento. O instalador solicita esse mesmo ID e o backend recusa a chave quando o ID não coincide.
+
+  O sistema guarda somente o Discord ID e os metadados da licença. Tokens de conta do Discord não são coletados nem armazenados.
+
+  Para criar códigos ADM, entre no painel com o token raiz e use a seção “Criar codigo de administrador”. O código ADM também tem vencimento e fica vinculado ao Discord ID informado.
+
+  O instalador compara o commit remoto do repositório com o commit instalado e mostra um aviso quando há atualização. O plugin também verifica novas versões periodicamente.
   
   ---
   
 </div>
+
