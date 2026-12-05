@@ -61,7 +61,7 @@ Add-Type -Namespace DiscordUtils -Name NativeConsole -MemberDefinition @'
 
 function Get-LicenseDeviceId {
     if (Test-Path -LiteralPath $LicenseFile) {
-        $saved = (Get-Content -LiteralPath $LicenseFile -Raw -ErrorAction SilentlyContinue).Trim()
+        $saved = ([string](Get-Content -LiteralPath $LicenseFile -Raw -ErrorAction SilentlyContinue)).Trim()
         if ($saved -match '^[0-9a-fA-F-]{36}$') { return $saved.ToLowerInvariant() }
     }
     New-Item -ItemType Directory -Force -Path $LicenseDir | Out-Null
@@ -70,111 +70,20 @@ function Get-LicenseDeviceId {
     return $id
 }
 
-function Show-LicenseDialog {
-    Add-Type -AssemblyName System.Windows.Forms
-    Add-Type -AssemblyName System.Drawing
-
-    $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'OraculoX - Chave de acesso'
-    $form.ClientSize = New-Object System.Drawing.Size(390, 170)
-    $form.StartPosition = 'CenterScreen'
-    $form.FormBorderStyle = 'FixedDialog'
-    $form.MaximizeBox = $false
-    $form.MinimizeBox = $false
-    $form.ShowInTaskbar = $true
-
-    $label = New-Object System.Windows.Forms.Label
-    $label.Text = 'Digite a chave para continuar a instalacao:'
-    $label.AutoSize = $true
-    $label.Location = New-Object System.Drawing.Point(20, 20)
-    $form.Controls.Add($label)
-
-    $input = New-Object System.Windows.Forms.TextBox
-    $input.Location = New-Object System.Drawing.Point(20, 52)
-    $input.Size = New-Object System.Drawing.Size(350, 24)
-    $input.MaxLength = 8
-    $input.UseSystemPasswordChar = $true
-    $form.Controls.Add($input)
-
-    $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = 'Validar'
-    $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
-    $ok.Location = New-Object System.Drawing.Point(210, 105)
-    $ok.Size = New-Object System.Drawing.Size(75, 28)
-    $form.Controls.Add($ok)
-
-    $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = 'Cancelar'
-    $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
-    $cancel.Location = New-Object System.Drawing.Point(295, 105)
-    $cancel.Size = New-Object System.Drawing.Size(75, 28)
-    $form.Controls.Add($cancel)
-
-    $form.AcceptButton = $ok
-    $form.CancelButton = $cancel
-    $form.Add_Shown({ $input.Focus() })
-    $result = $form.ShowDialog()
-    $value = if ($result -eq [System.Windows.Forms.DialogResult]::OK) { $input.Text.Trim().ToLowerInvariant() } else { $null }
-    $form.Dispose()
-    return $value
-}
-
 function Get-LicenseCode {
-    if ($script:GuiMode) { return Show-LicenseDialog }
-    return (Read-Host 'Digite a chave de acesso (4 letras e 4 numeros)').Trim().ToLowerInvariant()
-}
-
-function Show-DiscordIdDialog {
-    Add-Type -AssemblyName System.Windows.Forms
-    Add-Type -AssemblyName System.Drawing
-
-    $form = New-Object System.Windows.Forms.Form
-    $form.Text = 'OraculoX - Discord ID'
-    $form.ClientSize = New-Object System.Drawing.Size(390, 170)
-    $form.StartPosition = 'CenterScreen'
-    $form.FormBorderStyle = 'FixedDialog'
-    $form.MaximizeBox = $false
-    $form.MinimizeBox = $false
-    $form.ShowInTaskbar = $true
-
-    $label = New-Object System.Windows.Forms.Label
-    $label.Text = 'Digite o Discord ID vinculado a esta chave:'
-    $label.AutoSize = $true
-    $label.Location = New-Object System.Drawing.Point(20, 20)
-    $form.Controls.Add($label)
-
-    $input = New-Object System.Windows.Forms.TextBox
-    $input.Location = New-Object System.Drawing.Point(20, 52)
-    $input.Size = New-Object System.Drawing.Size(350, 24)
-    $input.MaxLength = 20
-    $form.Controls.Add($input)
-
-    $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = 'Validar'
-    $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
-    $ok.Location = New-Object System.Drawing.Point(210, 105)
-    $ok.Size = New-Object System.Drawing.Size(75, 28)
-    $form.Controls.Add($ok)
-
-    $cancel = New-Object System.Windows.Forms.Button
-    $cancel.Text = 'Cancelar'
-    $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
-    $cancel.Location = New-Object System.Drawing.Point(295, 105)
-    $cancel.Size = New-Object System.Drawing.Size(75, 28)
-    $form.Controls.Add($cancel)
-
-    $form.AcceptButton = $ok
-    $form.CancelButton = $cancel
-    $form.Add_Shown({ $input.Focus() })
-    $result = $form.ShowDialog()
-    $value = if ($result -eq [System.Windows.Forms.DialogResult]::OK) { $input.Text.Trim() } else { $null }
-    $form.Dispose()
-    return $value
+    if ($script:GuiMode) {
+        if (-not $script:InstallerUi) { throw 'Menu de instalacao indisponivel.' }
+        return $script:InstallerUi.KeyBox.Text.Trim().ToLowerInvariant()
+    }
+    return ([string](Read-Host 'Digite a chave de acesso (4 letras e 4 numeros)')).Trim().ToLowerInvariant()
 }
 
 function Get-DiscordId {
-    if ($script:GuiMode) { return Show-DiscordIdDialog }
-    return (Read-Host 'Digite o Discord ID vinculado a chave').Trim()
+    if ($script:GuiMode) {
+        if (-not $script:InstallerUi) { throw 'Menu de instalacao indisponivel.' }
+        return $script:InstallerUi.DiscordBox.Text.Trim()
+    }
+    return ([string](Read-Host 'Digite o Discord ID vinculado a chave')).Trim()
 }
 
 function Ensure-License([string]$operation) {
@@ -261,7 +170,8 @@ function Start-DedicatedGui {
         return
     }
     Start-Process powershell -WindowStyle Hidden -ArgumentList @(
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$self`""
+        '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$self`"",
+        '-Action', 'gui', '-Repo', $Repo, '-Branch', $Branch
     )
     Write-Host ''
         Write-Host '  Abrindo o OraculoX...' -ForegroundColor Red
@@ -596,326 +506,245 @@ function Set-DoubleBuffered($ctl) {
     } catch { }
 }
 
+function New-InstallerLabel($parent, [string]$text, [int]$x, [int]$y, [int]$width, [int]$height, [float]$size = 9, [string]$color = '#969BA9', [bool]$bold = $false) {
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = $text
+    $label.SetBounds($x, $y, $width, $height)
+    $label.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($color)
+    $style = if ($bold) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }
+    $label.Font = New-Object System.Drawing.Font('Segoe UI', $size, $style)
+    $parent.Controls.Add($label)
+    return $label
+}
+
+function New-InstallerButton($parent, [string]$text, [int]$x, [int]$y, [int]$width, [string]$fill, [string]$foreground = '#F4F5F7') {
+    $button = New-Object System.Windows.Forms.Button
+    $button.Text = $text
+    $button.SetBounds($x, $y, $width, 42)
+    $button.FlatStyle = 'Flat'
+    $button.FlatAppearance.BorderSize = 0
+    $button.BackColor = [System.Drawing.ColorTranslator]::FromHtml($fill)
+    $button.ForeColor = [System.Drawing.ColorTranslator]::FromHtml($foreground)
+    $button.Font = New-Object System.Drawing.Font('Segoe UI', 9, ([System.Drawing.FontStyle]::Bold))
+    $button.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $button.UseVisualStyleBackColor = $false
+    $parent.Controls.Add($button)
+    return $button
+}
+
+function Update-InstallerStatus {
+    $ui = $script:InstallerUi
+    if (-not $ui -or $ui.Form.IsDisposed) { return }
+    $state = Get-PatchStatus
+    if (-not $state.Installed) {
+        $ui.Status.Text = 'PRONTO PARA INSTALAR'
+        $ui.Status.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#969BA9')
+    } elseif ($state.Active) {
+        $ui.Status.Text = 'INSTALADO E ATIVO'
+        $ui.Status.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#76D5A8')
+    } else {
+        $ui.Status.Text = 'INSTALADO - REPARO DISPONIVEL'
+        $ui.Status.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#F2B879')
+    }
+}
+
+function Invoke-InstallerOperation([string]$operation) {
+    $ui = $script:InstallerUi
+    if (-not $ui -or $ui.Busy) { return }
+    if ($operation -eq 'uninstall') {
+        $answer = [System.Windows.Forms.MessageBox]::Show($ui.Form,
+            'Remover o OraculoX e restaurar o Discord?', 'OraculoX - Desinstalar',
+            [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+        if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    }
+    $script:LicenseCode = $ui.KeyBox.Text.Trim().ToLowerInvariant()
+    $script:DiscordId = $ui.DiscordBox.Text.Trim()
+    $ui.Busy = $true
+    $ui.Progress.Style = 'Marquee'
+    $ui.State.Text = 'Processando...'
+    foreach ($button in $ui.Buttons) { $button.Enabled = $false }
+    $ui.KeyBox.Enabled = $false
+    $ui.DiscordBox.Enabled = $false
+    try {
+        switch ($operation) {
+            'install' { Invoke-Install }
+            'repair' { Invoke-Repair }
+            'uninstall' { Invoke-Uninstall }
+            default { throw 'Operacao desconhecida.' }
+        }
+        $ui.State.Text = 'Consulte o resultado abaixo.'
+    } catch {
+        Write-Log ('Erro: ' + $_.Exception.Message) 'err'
+        $ui.State.Text = 'Nao foi possivel concluir. Veja os detalhes.'
+    } finally {
+        $ui.Busy = $false
+        $ui.Progress.Style = 'Blocks'
+        $ui.Progress.Value = 0
+        foreach ($button in $ui.Buttons) { $button.Enabled = $true }
+        $ui.KeyBox.Enabled = $true
+        $ui.DiscordBox.Enabled = $true
+        Update-InstallerStatus
+    }
+}
+
 function Show-Gui {
     $script:GuiMode = $true
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
     [System.Windows.Forms.Application]::EnableVisualStyles()
-
-    $cBg    = [System.Drawing.Color]::FromArgb(8, 8, 10)
-    $cHead  = [System.Drawing.Color]::FromArgb(14, 14, 17)
-    $cCard  = [System.Drawing.Color]::FromArgb(20, 20, 23)
-    $cCardH = [System.Drawing.Color]::FromArgb(31, 31, 35)
-    $cLine  = [System.Drawing.Color]::FromArgb(55, 20, 24)
-    $cTxt   = [System.Drawing.Color]::FromArgb(236, 236, 237)
-    $cMut   = [System.Drawing.Color]::FromArgb(125, 125, 137)
-    $cAcc   = [System.Drawing.Color]::FromArgb(190, 24, 48)
-    $cAccH  = [System.Drawing.Color]::FromArgb(220, 38, 38)
-    $cRed   = [System.Drawing.Color]::FromArgb(248, 113, 113)
-    $cGreen = [System.Drawing.Color]::FromArgb(126, 224, 163)
-    $cLog   = [System.Drawing.Color]::FromArgb(8, 8, 11)
-
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'OraculoX - Instalador'
-    $form.ClientSize = New-Object System.Drawing.Size(420, 452)
+    $form.ClientSize = New-Object System.Drawing.Size(880, 640)
     $form.StartPosition = 'CenterScreen'
-    $form.FormBorderStyle = 'None'   
+    $form.FormBorderStyle = 'FixedSingle'
     $form.MaximizeBox = $false
-    $form.MinimizeBox = $false
-    $form.BackColor = $cBg
-    $form.ForeColor = $cTxt
-    $form.KeyPreview = $true
+    $form.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#0B0C10')
+    $form.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#F4F5F7')
     $form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+    $form.AutoScaleMode = 'Dpi'
     Set-DoubleBuffered $form
-    $form.Region = New-Object System.Drawing.Region((New-RoundPath 0 0 $form.Width $form.Height 12))
-
-    $form.Add_Paint({
-        param($s, $e)
-        $e.Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $pen = New-Object System.Drawing.Pen($cLine, 1)
-        $path = New-RoundPath 0 0 ($s.Width - 1) ($s.Height - 1) 12
-        $e.Graphics.DrawPath($pen, $path)
-        $pen.Dispose(); $path.Dispose()
-    })
-    $form.Add_KeyDown({ if ($_.KeyCode -eq 'Escape') { $form.Close() } })
-
-
-    $head = New-Object System.Windows.Forms.Panel
-    $head.SetBounds(1, 1, 418, 58)
-    $head.BackColor = $cHead
-    Set-DoubleBuffered $head
-    $form.Controls.Add($head)
-
-    $head.Add_Paint({
-        param($s, $e)
-        $g = $e.Graphics
-        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
-        $pen = New-Object System.Drawing.Pen($cLine, 1)
-        $g.DrawLine($pen, 0, $s.Height - 1, $s.Width, $s.Height - 1)
-        $pen.Dispose()
-        $sf = New-Object System.Drawing.StringFormat
-        $sf.Alignment = [System.Drawing.StringAlignment]::Center
-        $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
-        $f = New-Object System.Drawing.Font('Segoe UI Semibold', 13.5)
-        $b = New-Object System.Drawing.SolidBrush($cTxt)
-        $r = New-Object System.Drawing.RectangleF(0, 0, $s.Width, $s.Height)
-        $g.DrawString('ORACULO X - INSTALADOR', $f, $b, $r, $sf)
-        $f.Dispose(); $b.Dispose(); $sf.Dispose()
-    })
-
-    $script:dragging = $false
-    $script:dragOff = New-Object System.Drawing.Point(0, 0)
-    $head.Add_MouseDown({ $script:dragging = $true; $script:dragOff = $_.Location })
-    $head.Add_MouseUp({ $script:dragging = $false })
-    $head.Add_MouseMove({
-        if (-not $script:dragging) { return }
-        $p = [System.Windows.Forms.Cursor]::Position
-        $form.Location = New-Object System.Drawing.Point(
-            ($p.X - $script:dragOff.X - 1), ($p.Y - $script:dragOff.Y - 1))
-    })
-
-    $close = New-Object System.Windows.Forms.Panel
-    $close.SetBounds(374, 14, 30, 30)
-    $close.BackColor = $cHead
-    $close.Cursor = [System.Windows.Forms.Cursors]::Hand
-    $close | Add-Member -NotePropertyName Hover -NotePropertyValue $false -Force
-    Set-DoubleBuffered $close
-    $close.Add_Paint({
-        param($s, $e)
-        $g = $e.Graphics
-        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        if ($s.Hover) {
-            $bp = New-RoundPath 0 0 ($s.Width - 1) ($s.Height - 1) 8
-            $bb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(237, 66, 69))
-            $g.FillPath($bb, $bp); $bb.Dispose(); $bp.Dispose()
-        }
-        $col = if ($s.Hover) { [System.Drawing.Color]::White } else { $cMut }
-        $pen = New-Object System.Drawing.Pen($col, 1.6)
-        $g.DrawLine($pen, 10, 10, $s.Width - 11, $s.Height - 11)
-        $g.DrawLine($pen, $s.Width - 11, 10, 10, $s.Height - 11)
-        $pen.Dispose()
-    })
-    $close.Add_MouseEnter({ $this.Hover = $true; $this.Invalidate() })
-    $close.Add_MouseLeave({ $this.Hover = $false; $this.Invalidate() })
-    $close.Add_Click({ $form.Close() })
-    $head.Controls.Add($close)
-
-    $status = New-Object System.Windows.Forms.Label
-    $status.ForeColor = $cMut
-    $status.TextAlign = 'MiddleCenter'
-    $status.SetBounds(24, 70, 372, 22)
-    $form.Controls.Add($status)
-
-    function New-RoundButton([string]$text, [int]$y, $fill, $fillHover, $fore, $border) {
-        $b = New-Object System.Windows.Forms.Panel
-        $b.SetBounds(24, $y, 372, 46)
-        $b.BackColor = $cBg
-        $b.Cursor = [System.Windows.Forms.Cursors]::Hand
-        $b.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10.5)
-        $b | Add-Member -NotePropertyName Fill      -NotePropertyValue $fill      -Force
-        $b | Add-Member -NotePropertyName FillHover -NotePropertyValue $fillHover -Force
-        $b | Add-Member -NotePropertyName Fore      -NotePropertyValue $fore      -Force
-        $b | Add-Member -NotePropertyName BorderCol -NotePropertyValue $border    -Force
-        $b | Add-Member -NotePropertyName Label     -NotePropertyValue $text      -Force
-        $b | Add-Member -NotePropertyName Hover     -NotePropertyValue $false     -Force
-        $b | Add-Member -NotePropertyName Busy      -NotePropertyValue $false     -Force
-        Set-DoubleBuffered $b
-        $b.Add_Paint({
-            param($s, $e)
-            $g = $e.Graphics
-            $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-            $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
-            $path = New-RoundPath 0.5 0.5 ($s.Width - 1) ($s.Height - 1) 11
-            $fill = if ($s.Busy) { [System.Drawing.Color]::FromArgb(28, 28, 34) }
-                    elseif ($s.Hover) { $s.FillHover } else { $s.Fill }
-            $br = New-Object System.Drawing.SolidBrush($fill)
-            $g.FillPath($br, $path); $br.Dispose()
-            $pen = New-Object System.Drawing.Pen($s.BorderCol, 1)
-            $g.DrawPath($pen, $path); $pen.Dispose()
-            $sf = New-Object System.Drawing.StringFormat
-            $sf.Alignment = [System.Drawing.StringAlignment]::Center
-            $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
-            $fore = if ($s.Busy) { [System.Drawing.Color]::FromArgb(110, 110, 122) } else { $s.Fore }
-            $tb = New-Object System.Drawing.SolidBrush($fore)
-            $rect = New-Object System.Drawing.RectangleF(0, 0, $s.Width, $s.Height)
-            $g.DrawString($s.Label, $s.Font, $tb, $rect, $sf)
-            $tb.Dispose(); $sf.Dispose(); $path.Dispose()
-        })
-        $b.Add_MouseEnter({ if (-not $this.Busy) { $this.Hover = $true; $this.Invalidate() } })
-        $b.Add_MouseLeave({ $this.Hover = $false; $this.Invalidate() })
-        $form.Controls.Add($b)
-        return $b
+    $rail = New-Object System.Windows.Forms.Panel
+    $rail.SetBounds(0, 0, 238, 640)
+    $rail.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#111217')
+    $form.Controls.Add($rail)
+    $accent = New-Object System.Windows.Forms.Panel
+    $accent.SetBounds(0, 0, 5, 640)
+    $accent.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#F04452')
+    $rail.Controls.Add($accent)
+    [void](New-InstallerLabel $rail 'Oraculo' 24 30 155 42 25 '#F4F5F7' $true)
+    [void](New-InstallerLabel $rail 'X' 149 30 45 42 25 '#F04452' $true)
+    [void](New-InstallerLabel $rail 'CENTRAL DE INSTALACAO' 27 81 200 20 8 '#777E90' $true)
+    [void](New-InstallerLabel $rail 'Seu painel.' 26 145 200 43 23 '#F4F5F7' $true)
+    [void](New-InstallerLabel $rail 'Seu controle.' 26 188 206 43 21 '#F04452' $true)
+    [void](New-InstallerLabel $rail 'Instale e gerencie o OraculoX com tudo em um so lugar.' 28 249 184 65 10 '#969BA9')
+    [void](New-InstallerLabel $rail '01   INFORME SEU ACESSO' 28 361 195 25 8 '#B3BAC8' $true)
+    [void](New-InstallerLabel $rail '02   ESCOLHA A OPERACAO' 28 400 195 25 8 '#B3BAC8' $true)
+    [void](New-InstallerLabel $rail '03   ACOMPANHE O STATUS' 28 439 195 25 8 '#B3BAC8' $true)
+    [void](New-InstallerLabel $rail 'WINDOWS / DISCORD' 28 580 195 22 8 '#666F81')
+    [void](New-InstallerLabel $form 'Configure seu OraculoX' 270 26 580 38 21 '#F4F5F7' $true)
+    [void](New-InstallerLabel $form 'Insira sua chave e escolha como deseja continuar.' 272 71 565 24 10)
+    $status = New-InstallerLabel $form 'VERIFICANDO INSTALACAO...' 272 108 565 24 8 '#76D5A8' $true
+    $access = New-Object System.Windows.Forms.Panel
+    $access.SetBounds(272, 145, 576, 126)
+    $access.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#15171E')
+    $form.Controls.Add($access)
+    [void](New-InstallerLabel $access 'SEU ACESSO' 18 12 520 20 8 '#D1D5DF' $true)
+    [void](New-InstallerLabel $access 'Chave de acesso' 18 42 235 20 9)
+    [void](New-InstallerLabel $access 'Discord ID vinculado' 278 42 280 20 9)
+    $keyBox = New-Object System.Windows.Forms.TextBox
+    $keyBox.Name = 'AccessKey'
+    $keyBox.AccessibleName = 'Chave de acesso'
+    $keyBox.SetBounds(18, 67, 242, 29)
+    $keyBox.Font = New-Object System.Drawing.Font('Segoe UI', 12)
+    $keyBox.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#22252F')
+    $keyBox.ForeColor = [System.Drawing.Color]::White
+    $keyBox.BorderStyle = 'FixedSingle'
+    $keyBox.UseSystemPasswordChar = $true
+    $keyBox.MaxLength = 8
+    $access.Controls.Add($keyBox)
+    $discordBox = New-Object System.Windows.Forms.TextBox
+    $discordBox.Name = 'DiscordId'
+    $discordBox.AccessibleName = 'Discord ID vinculado'
+    $discordBox.SetBounds(278, 67, 278, 29)
+    $discordBox.Font = $keyBox.Font
+    $discordBox.BackColor = $keyBox.BackColor
+    $discordBox.ForeColor = $keyBox.ForeColor
+    $discordBox.BorderStyle = 'FixedSingle'
+    $discordBox.MaxLength = 20
+    $access.Controls.Add($discordBox)
+    $installButton = New-InstallerButton $form 'Instalar / Atualizar' 272 290 242 '#F04452'
+    $repairButton = New-InstallerButton $form 'Reparar' 526 290 154 '#262A36'
+    $removeButton = New-InstallerButton $form 'Remover' 692 290 156 '#251B24' '#F4A1A8'
+    $installButton.Add_Click({ Invoke-InstallerOperation 'install' })
+    $repairButton.Add_Click({ Invoke-InstallerOperation 'repair' })
+    $removeButton.Add_Click({ Invoke-InstallerOperation 'uninstall' })
+    $state = New-InstallerLabel $form 'Aguardando sua escolha.' 272 350 576 22 9
+    $progress = New-Object System.Windows.Forms.ProgressBar
+    $progress.SetBounds(272, 379, 576, 4)
+    $progress.MarqueeAnimationSpeed = 25
+    $form.Controls.Add($progress)
+    [void](New-InstallerLabel $form 'REGISTRO DE ATIVIDADE' 272 402 576 20 8 '#777E90' $true)
+    $logBox = New-Object System.Windows.Forms.RichTextBox
+    $logBox.SetBounds(272, 431, 576, 155)
+    $logBox.BackColor = [System.Drawing.ColorTranslator]::FromHtml('#101116')
+    $logBox.ForeColor = [System.Drawing.ColorTranslator]::FromHtml('#969BA9')
+    $logBox.Font = New-Object System.Drawing.Font('Consolas', 9)
+    $logBox.BorderStyle = 'None'
+    $logBox.ReadOnly = $true
+    $logBox.DetectUrls = $false
+    $logBox.AccessibleName = 'Registro de atividade'
+    $logBox.TabStop = $false
+    $form.Controls.Add($logBox)
+    [void](New-InstallerLabel $form 'Chave e Discord ID sao validados antes de instalar ou reparar.' 272 604 576 22 8 '#686F80')
+    $script:InstallerUi = [pscustomobject]@{
+        Form = $form; KeyBox = $keyBox; DiscordBox = $discordBox
+        Status = $status; State = $state; Log = $logBox; Progress = $progress
+        Buttons = @($installButton, $repairButton, $removeButton); Busy = $false
     }
-
-    $btnInstall   = New-RoundButton 'Instalar / Atualizar' 104 $cAcc  $cAccH $([System.Drawing.Color]::White) $cAcc
-    $btnRepair    = New-RoundButton 'Reparar'              158 $cCard $cCardH $cTxt $cLine
-    $btnUninstall = New-RoundButton 'Desinstalar'          212 $cCard $cCardH $cRed $cLine
-
-
-    $script:logLines = New-Object System.Collections.ArrayList
-    $script:logTop = 0
-    $script:logCols = 40
-    $script:logKind = @{
-        'info' = @{ Color = $cMut;   Mark = '>' }
-        'ok'   = @{ Color = $cGreen; Mark = '+' }
-        'warn' = @{ Color = [System.Drawing.Color]::FromArgb(240, 182, 116); Mark = '!' }
-        'err'  = @{ Color = $cRed;   Mark = 'x' }
-    }
-    $log = New-Object System.Windows.Forms.Panel
-    $log.SetBounds(24, 274, 372, 158)
-    $log.BackColor = $cLog
-    $log.Font = New-Object System.Drawing.Font('Consolas', 8.5)
-    Set-DoubleBuffered $log
-    $form.Controls.Add($log)
-
-    $script:logPad = 10
-    $script:logLineH = 15
-    $script:logTextX = 28
-    function Get-LogVisible { [Math]::Max(1, [int][Math]::Floor(($log.Height - 2 * $script:logPad) / $script:logLineH)) }
-
-    $gTmp = $log.CreateGraphics()
-    $charW = $gTmp.MeasureString('MMMMMMMMMMMMMMMMMMMM', $log.Font).Width / 20
-    $gTmp.Dispose()
-    $script:logCols = [Math]::Max(12, [int][Math]::Floor(($log.Width - $script:logTextX - 16) / $charW))
-
-    $log.Add_Paint({
-        param($s, $e)
-        $g = $e.Graphics
-        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-        $g.Clear($s.Parent.BackColor)
-        $path = New-RoundPath 0.5 0.5 ($s.Width - 1) ($s.Height - 1) 11
-        $bg = New-Object System.Drawing.SolidBrush($cLog)
-        $g.FillPath($bg, $path); $bg.Dispose()
-        $pen = New-Object System.Drawing.Pen($cLine, 1)
-        $g.DrawPath($pen, $path); $pen.Dispose()
-
-        $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
-        $vis = Get-LogVisible
-        $total = $script:logLines.Count
-        $y = $script:logPad
-        for ($i = $script:logTop; $i -lt [Math]::Min($total, $script:logTop + $vis); $i++) {
-            $row = $script:logLines[$i]
-            $style = $script:logKind[$row.Kind]
-            if (-not $style) { $style = $script:logKind['info'] }
-            $br = New-Object System.Drawing.SolidBrush($style.Color)
-            if ($row.First -and $row.Text -ne '') {
-                $g.DrawString($style.Mark, $s.Font, $br, 12, $y)
-            }
-            $g.DrawString([string]$row.Text, $s.Font, $br, $script:logTextX, $y)
-            $br.Dispose()
-            $y += $script:logLineH
-        }
-
-        if ($total -gt $vis) {
-            $trackH = $s.Height - 2 * $script:logPad
-            $thumbH = [Math]::Max(28, [int]($trackH * $vis / $total))
-            $maxTop = $total - $vis
-            $off = if ($maxTop -gt 0) { [int](($trackH - $thumbH) * $script:logTop / $maxTop) } else { 0 }
-            $tb = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(58, 58, 70))
-            $tp = New-RoundPath ($s.Width - 9) ($script:logPad + $off) 4 $thumbH 2
-            $g.FillPath($tb, $tp); $tb.Dispose(); $tp.Dispose()
-        }
-        $path.Dispose()
-    })
-
-    $form.Add_MouseWheel({
-        $p = $log.PointToClient([System.Windows.Forms.Cursor]::Position)
-        if ($p.X -lt 0 -or $p.Y -lt 0 -or $p.X -gt $log.Width -or $p.Y -gt $log.Height) { return }
-        $max = [Math]::Max(0, $script:logLines.Count - (Get-LogVisible))
-        $step = if ($_.Delta -gt 0) { -3 } else { 3 }
-        $script:logTop = [Math]::Min($max, [Math]::Max(0, $script:logTop + $step))
-        $log.Invalidate()
-    })
-
+    $previousSink = $script:LogSink
     $script:LogSink = {
-        param($m, $k)
-        if (-not $k) { $k = 'info' }
-        foreach ($line in ([string]$m -split "`n")) {
-            $first = $true
-            foreach ($piece in (Split-LogLine $line $script:logCols)) {
-                [void]$script:logLines.Add([pscustomobject]@{ Text = $piece; Kind = $k; First = $first })
-                $first = $false
-            }
+        param($message, $kind)
+        $ui = $script:InstallerUi
+        if (-not $ui -or $ui.Log.IsDisposed) { return }
+        $color = switch ($kind) {
+            'ok' { '#76D5A8' }
+            'warn' { '#F2B879' }
+            'err' { '#FF858F' }
+            default { '#969BA9' }
         }
-        while ($script:logLines.Count -gt 400) { $script:logLines.RemoveAt(0) }
-        $script:logTop = [Math]::Max(0, $script:logLines.Count - (Get-LogVisible))
-        $log.Invalidate()
-        [System.Windows.Forms.Application]::DoEvents()
+        $ui.Log.SelectionStart = $ui.Log.TextLength
+        $ui.Log.SelectionLength = 0
+        $ui.Log.SelectionColor = [System.Drawing.ColorTranslator]::FromHtml($color)
+        $ui.Log.AppendText(('[' + (Get-Date -Format 'HH:mm:ss') + '] ' + [string]$message + [Environment]::NewLine))
+        $ui.Log.ScrollToCaret()
+        $ui.Log.Refresh()
     }
-
-    function Update-Status {
-        $st = Get-PatchStatus
-        if (-not $st.Installed) {
-            $status.Text = 'Nao instalado'
-            $status.ForeColor = $cMut
-        } elseif ($st.Active) {
-            $status.Text = 'Instalado e ativo'
-            $status.ForeColor = $cGreen
-        } else {
-            $status.Text = 'Instalado - clique em Reparar'
-            $status.ForeColor = [System.Drawing.Color]::FromArgb(240, 182, 116)
-        }
-    }
-
-    $btns = @($btnInstall, $btnRepair, $btnUninstall)
-    $run = {
-        param($fn)
-        foreach ($b in $btns) { $b.Busy = $true; $b.Hover = $false; $b.Invalidate() }
-        $script:logLines.Clear(); $script:logTop = 0; $log.Invalidate()
-        try { & $fn } catch { Write-Log ('Erro: ' + $_.Exception.Message) 'err' }
-        Update-Status
-        foreach ($b in $btns) { $b.Busy = $false; $b.Invalidate() }
-    }
-
-    $btnInstall.Add_Click({ if (-not $this.Busy) { & $run { Invoke-Install } } })
-    $btnRepair.Add_Click({ if (-not $this.Busy) { & $run { Invoke-Repair } } })
-    $btnUninstall.Add_Click({
-        if ($this.Busy) { return }
-        $ans = [System.Windows.Forms.MessageBox]::Show(
-            'Remover o OraculoX e restaurar o Discord?', 'Desinstalar',
-            [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning)
-        if ($ans -eq [System.Windows.Forms.DialogResult]::Yes) { & $run { Invoke-Uninstall } }
+    $form.Add_FormClosing({
+        param($sender, $eventArgs)
+        if ($script:InstallerUi.Busy) { $eventArgs.Cancel = $true }
     })
-
-    Update-Status
-
-    if ($SelfTest) {
-        $form.Opacity = 0
-        $form.ShowInTaskbar = $false
-
-        $form.Add_Shown({
-            try {
-                $mi = [System.Windows.Forms.Control].GetMethod('OnClick',
-                    [System.Reflection.BindingFlags]'Instance,NonPublic')
-                $mi.Invoke($btnRepair, @([System.EventArgs]::Empty))
-            } catch { Write-Host ('SelfTest: ' + $_.Exception.Message) }
-            finally { $form.Close() }
-        })
-
-        $kill = New-Object System.Windows.Forms.Timer
-        $kill.Interval = 60000
-        $kill.Add_Tick({ $kill.Stop(); $form.Close() })
-        $kill.Start()
-    }
-    Write-Log 'Instalar / Atualizar - copia o plugin e liga em todas as versoes do Discord.'
-    Write-Log 'Reparar - reaplica o patch sem fechar o Discord.'
-    Write-Log 'Desinstalar - restaura o Discord e apaga a pasta do plugin.'
-    Write-Log ''
-    Write-Log 'Depois de instalado o plugin se reinstala sozinho quando o Discord atualiza.'
-
-    $notice = Get-UpdateNotice
-    if ($notice) {
-        Write-Log $notice 'warn'
-        if (-not $SelfTest) {
-            [void][System.Windows.Forms.MessageBox]::Show(
-                $notice, 'Atualizacao do OraculoX',
-                [System.Windows.Forms.MessageBoxButtons]::OK,
-                [System.Windows.Forms.MessageBoxIcon]::Information)
+    $form.Add_Shown({
+        param($sender, $eventArgs)
+        try {
+            Update-InstallerStatus
+            $script:InstallerUi.KeyBox.Focus() | Out-Null
+            Write-Log 'Informe a chave de 4 letras + 4 numeros e seu Discord ID.'
+            Write-Log 'Instalar / Atualizar: fecha e reinicia o Discord.'
+            Write-Log 'Reparar: reaplica a instalacao. Remover: restaura o cliente.'
+            if ($SelfTest) {
+                # UI-only test: no installation or changes to Discord.
+                $script:InstallerUi.KeyBox.Text = ''
+                $script:InstallerUi.Buttons[0].PerformClick()
+                if ($script:InstallerUi.Log.Text -notmatch 'nenhuma chave') { throw 'Chave vazia nao foi recusada.' }
+                $script:InstallerUi.KeyBox.Text = 'bad'
+                $script:InstallerUi.Buttons[0].PerformClick()
+                if ($script:InstallerUi.Log.Text -notmatch 'Chave invalida') { throw 'Chave invalida nao foi recusada.' }
+                if ($script:InstallerUi.Busy) { throw 'Botoes permaneceram bloqueados.' }
+                Write-Host 'UI_VALIDATION_OK empty_key invalid_key buttons_restored'
+                $script:InstallerUi.KeyBox.Text = 'test1234'
+                $script:InstallerUi.DiscordBox.Text = '123456789012345678'
+                if ($script:InstallerUi.KeyBox.Text -ne 'test1234') { throw 'Campo de chave indisponivel.' }
+                if ($script:InstallerUi.DiscordBox.Text.Length -ne 18) { throw 'Campo de Discord ID indisponivel.' }
+                $image = New-Object System.Drawing.Bitmap($sender.Width, $sender.Height)
+                try {
+                    $sender.DrawToBitmap($image, (New-Object System.Drawing.Rectangle(0, 0, $sender.Width, $sender.Height)))
+                    $preview = Join-Path $env:TEMP 'OraculoX-installer-preview.png'
+                    $image.Save($preview, [System.Drawing.Imaging.ImageFormat]::Png)
+                    Write-Host ('UI_SMOKE_OK ' + $preview)
+                } finally { $image.Dispose() }
+                $sender.Close()
+            }
+        } catch {
+            Write-Log ('Erro ao iniciar o menu: ' + $_.Exception.Message) 'err'
+            if ($SelfTest) { Write-Host ('UI_SMOKE_FAILED ' + $_.Exception.Message); $sender.Close() }
         }
+    })
+    try { [void]$form.ShowDialog() }
+    finally {
+        $script:LogSink = $previousSink
+        $script:InstallerUi = $null
+        $form.Dispose()
     }
-
-    [void]$form.ShowDialog()
 }
 
 switch ($Action) {
