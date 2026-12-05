@@ -40,6 +40,12 @@ $MarkerStart = '/* === DiscordUtils inject start === */'
 $MarkerEnd   = '/* === DiscordUtils inject end === */'
 $DevFlag     = 'DANGEROUS_ENABLE_DEVTOOLS_ONLY_ENABLE_IF_YOU_KNOW_WHAT_YOURE_DOING'
 $DisblockUrl = 'https://allpurposemat.codeberg.page/Disblock-Origin/DisblockOrigin.theme.css'
+$LicenseApi  = 'https://painel-acessos-site-monitoramento.vercel.app/api/licenses/validate'
+$LicenseDir  = Join-Path $env:LOCALAPPDATA 'OraculoX'
+$LicenseFile = Join-Path $LicenseDir 'license-device.id'
+$LicenseCodePattern = '^(?=(?:\D*\d){4}\D*$)(?=(?:[^a-z]*[a-z]){4}[^a-z]*$)[a-z0-9]{8}$'
+$script:GuiMode = $false
+$script:LicenseCode = $null
 
 
 Add-Type -Namespace DiscordUtils -Name NativeConsole -MemberDefinition @'
@@ -48,6 +54,102 @@ Add-Type -Namespace DiscordUtils -Name NativeConsole -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern uint GetConsoleProcessList(uint[] buffer, uint count);
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 '@
+
+function Get-LicenseDeviceId {
+    if (Test-Path -LiteralPath $LicenseFile) {
+        $saved = (Get-Content -LiteralPath $LicenseFile -Raw -ErrorAction SilentlyContinue).Trim()
+        if ($saved -match '^[0-9a-fA-F-]{36}$') { return $saved.ToLowerInvariant() }
+    }
+    New-Item -ItemType Directory -Force -Path $LicenseDir | Out-Null
+    $id = [guid]::NewGuid().ToString('D')
+    Set-Content -LiteralPath $LicenseFile -Value $id -Encoding ASCII -Force
+    return $id
+}
+
+function Show-LicenseDialog {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = 'OraculoX - Chave de acesso'
+    $form.ClientSize = New-Object System.Drawing.Size(390, 170)
+    $form.StartPosition = 'CenterScreen'
+    $form.FormBorderStyle = 'FixedDialog'
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    $form.ShowInTaskbar = $true
+
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = 'Digite a chave para continuar a instalacao:'
+    $label.AutoSize = $true
+    $label.Location = New-Object System.Drawing.Point(20, 20)
+    $form.Controls.Add($label)
+
+    $input = New-Object System.Windows.Forms.TextBox
+    $input.Location = New-Object System.Drawing.Point(20, 52)
+    $input.Size = New-Object System.Drawing.Size(350, 24)
+    $input.MaxLength = 8
+    $input.UseSystemPasswordChar = $true
+    $form.Controls.Add($input)
+
+    $ok = New-Object System.Windows.Forms.Button
+    $ok.Text = 'Validar'
+    $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
+    $ok.Location = New-Object System.Drawing.Point(210, 105)
+    $ok.Size = New-Object System.Drawing.Size(75, 28)
+    $form.Controls.Add($ok)
+
+    $cancel = New-Object System.Windows.Forms.Button
+    $cancel.Text = 'Cancelar'
+    $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $cancel.Location = New-Object System.Drawing.Point(295, 105)
+    $cancel.Size = New-Object System.Drawing.Size(75, 28)
+    $form.Controls.Add($cancel)
+
+    $form.AcceptButton = $ok
+    $form.CancelButton = $cancel
+    $form.Add_Shown({ $input.Focus() })
+    $result = $form.ShowDialog()
+    $value = if ($result -eq [System.Windows.Forms.DialogResult]::OK) { $input.Text.Trim().ToLowerInvariant() } else { $null }
+    $form.Dispose()
+    return $value
+}
+
+function Get-LicenseCode {
+    if ($script:GuiMode) { return Show-LicenseDialog }
+    return (Read-Host 'Digite a chave de acesso (4 letras e 4 numeros)').Trim().ToLowerInvariant()
+}
+
+function Ensure-License([string]$operation) {
+    $code = $script:LicenseCode
+    if ([string]::IsNullOrWhiteSpace($code)) { $code = Get-LicenseCode }
+    if ([string]::IsNullOrWhiteSpace($code)) {
+        if ($script:GuiMode) { Write-Log 'Operacao cancelada: nenhuma chave foi informada.' 'warn'; return $false }
+        throw 'Operacao cancelada: nenhuma chave foi informada.'
+    }
+    if ($code -notmatch $LicenseCodePattern) {
+        if ($script:GuiMode) { Write-Log 'Chave invalida: use exatamente 4 letras e 4 numeros.' 'err'; return $false }
+        throw 'Chave invalida: use exatamente 4 letras e 4 numeros.'
+    }
+
+    $payload = @{ code = $code; deviceId = (Get-LicenseDeviceId) } | ConvertTo-Json -Compress
+    try {
+        $answer = Invoke-RestMethod -UseBasicParsing -Method Post -Uri $LicenseApi `
+            -ContentType 'application/json' -Body $payload -TimeoutSec 20 -ErrorAction Stop
+        $expires = [DateTimeOffset]::Parse([string]$answer.expiresAt)
+        if ($answer.active -ne $true -or $expires -le [DateTimeOffset]::UtcNow -or [string]::IsNullOrWhiteSpace([string]$answer.sessionToken)) {
+            throw 'A chave foi recusada ou esta vencida.'
+        }
+        $script:LicenseCode = $code
+        Write-Log ("Chave validada para $operation; expira em " + $expires.ToLocalTime().ToString('dd/MM/yyyy HH:mm')) 'ok'
+        return $true
+    } catch {
+        $message = $_.ErrorDetails.Message
+        if ([string]::IsNullOrWhiteSpace($message)) { $message = $_.Exception.Message }
+        if ($script:GuiMode) { Write-Log ("Falha na validacao da chave: " + $message) 'err'; return $false }
+        throw ("Falha na validacao da chave: " + $message)
+    }
+}
 
 function Start-DedicatedGui {
     $dir = Join-Path $env:TEMP 'DiscordUtils-boot'
@@ -307,6 +409,7 @@ function Remove-CorePatch {
 }
 
 function Invoke-Install {
+    if (-not (Ensure-License 'instalacao')) { return }
     Write-Log 'Instalando OraculoX...'
     Copy-PluginFiles
     Get-DisblockCss
@@ -322,6 +425,7 @@ function Invoke-Install {
 }
 
 function Invoke-Repair {
+    if (-not (Ensure-License 'reparo')) { return }
     Write-Log 'Reparando instalacao...'
     Copy-PluginFiles
     Get-DisblockCss
@@ -390,6 +494,7 @@ function Set-DoubleBuffered($ctl) {
 }
 
 function Show-Gui {
+    $script:GuiMode = $true
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
     [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -722,4 +827,3 @@ switch ($Action) {
     'uninstall' { Invoke-Uninstall }
     'none'      { }   
 }
-
