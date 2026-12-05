@@ -44,8 +44,12 @@ $LicenseApi  = 'https://painel-acessos-site-monitoramento.vercel.app/api/license
 $LicenseDir  = Join-Path $env:LOCALAPPDATA 'OraculoX'
 $LicenseFile = Join-Path $LicenseDir 'license-device.id'
 $LicenseCodePattern = '^(?=(?:\D*\d){4}\D*$)(?=(?:[^a-z]*[a-z]){4}[^a-z]*$)[a-z0-9]{8}$'
+$DiscordIdPattern = '^\d{17,20}$'
+$GitHubApiBase = 'https://api.github.com/repos'
 $script:GuiMode = $false
 $script:LicenseCode = $null
+$script:DiscordId = $null
+$script:RemoteCommitSha = $null
 
 
 Add-Type -Namespace DiscordUtils -Name NativeConsole -MemberDefinition @'
@@ -120,6 +124,59 @@ function Get-LicenseCode {
     return (Read-Host 'Digite a chave de acesso (4 letras e 4 numeros)').Trim().ToLowerInvariant()
 }
 
+function Show-DiscordIdDialog {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = 'OraculoX - Discord ID'
+    $form.ClientSize = New-Object System.Drawing.Size(390, 170)
+    $form.StartPosition = 'CenterScreen'
+    $form.FormBorderStyle = 'FixedDialog'
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    $form.ShowInTaskbar = $true
+
+    $label = New-Object System.Windows.Forms.Label
+    $label.Text = 'Digite o Discord ID vinculado a esta chave:'
+    $label.AutoSize = $true
+    $label.Location = New-Object System.Drawing.Point(20, 20)
+    $form.Controls.Add($label)
+
+    $input = New-Object System.Windows.Forms.TextBox
+    $input.Location = New-Object System.Drawing.Point(20, 52)
+    $input.Size = New-Object System.Drawing.Size(350, 24)
+    $input.MaxLength = 20
+    $form.Controls.Add($input)
+
+    $ok = New-Object System.Windows.Forms.Button
+    $ok.Text = 'Validar'
+    $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
+    $ok.Location = New-Object System.Drawing.Point(210, 105)
+    $ok.Size = New-Object System.Drawing.Size(75, 28)
+    $form.Controls.Add($ok)
+
+    $cancel = New-Object System.Windows.Forms.Button
+    $cancel.Text = 'Cancelar'
+    $cancel.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
+    $cancel.Location = New-Object System.Drawing.Point(295, 105)
+    $cancel.Size = New-Object System.Drawing.Size(75, 28)
+    $form.Controls.Add($cancel)
+
+    $form.AcceptButton = $ok
+    $form.CancelButton = $cancel
+    $form.Add_Shown({ $input.Focus() })
+    $result = $form.ShowDialog()
+    $value = if ($result -eq [System.Windows.Forms.DialogResult]::OK) { $input.Text.Trim() } else { $null }
+    $form.Dispose()
+    return $value
+}
+
+function Get-DiscordId {
+    if ($script:GuiMode) { return Show-DiscordIdDialog }
+    return (Read-Host 'Digite o Discord ID vinculado a chave').Trim()
+}
+
 function Ensure-License([string]$operation) {
     $code = $script:LicenseCode
     if ([string]::IsNullOrWhiteSpace($code)) { $code = Get-LicenseCode }
@@ -132,7 +189,14 @@ function Ensure-License([string]$operation) {
         throw 'Chave invalida: use exatamente 4 letras e 4 numeros.'
     }
 
-    $payload = @{ code = $code; deviceId = (Get-LicenseDeviceId) } | ConvertTo-Json -Compress
+    $discordId = $script:DiscordId
+    if ([string]::IsNullOrWhiteSpace($discordId)) { $discordId = Get-DiscordId }
+    if ([string]::IsNullOrWhiteSpace($discordId) -or $discordId -notmatch $DiscordIdPattern) {
+        if ($script:GuiMode) { Write-Log 'Discord ID invalido: use o ID numerico de 17 a 20 digitos.' 'err'; return $false }
+        throw 'Discord ID invalido: use o ID numerico de 17 a 20 digitos.'
+    }
+
+    $payload = @{ code = $code; deviceId = (Get-LicenseDeviceId); discordId = $discordId } | ConvertTo-Json -Compress
     try {
         $answer = Invoke-RestMethod -UseBasicParsing -Method Post -Uri $LicenseApi `
             -ContentType 'application/json' -Body $payload -TimeoutSec 20 -ErrorAction Stop
@@ -141,6 +205,7 @@ function Ensure-License([string]$operation) {
             throw 'A chave foi recusada ou esta vencida.'
         }
         $script:LicenseCode = $code
+        $script:DiscordId = $discordId
         Write-Log ("Chave validada para $operation; expira em " + $expires.ToLocalTime().ToString('dd/MM/yyyy HH:mm')) 'ok'
         return $true
     } catch {
@@ -149,6 +214,38 @@ function Ensure-License([string]$operation) {
         if ($script:GuiMode) { Write-Log ("Falha na validacao da chave: " + $message) 'err'; return $false }
         throw ("Falha na validacao da chave: " + $message)
     }
+}
+
+function Get-RemoteCommitSha {
+    if (-not $script:FromRepo) { return $null }
+    if ($script:RemoteCommitSha) { return $script:RemoteCommitSha }
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $headers = @{ 'User-Agent' = 'OraculoX-Installer' }
+        $uri = "$GitHubApiBase/$Repo/commits/$Branch"
+        $commit = Invoke-RestMethod -UseBasicParsing -Headers $headers -Uri $uri -TimeoutSec 8 -ErrorAction Stop
+        if ($commit.sha -match '^[0-9a-fA-F]{40}$') { $script:RemoteCommitSha = $commit.sha.ToLowerInvariant() }
+    } catch { }
+    return $script:RemoteCommitSha
+}
+
+function Get-InstalledCommitSha {
+    $file = Join-Path $Install 'settings.json'
+    if (-not (Test-Path -LiteralPath $file)) { return $null }
+    try {
+        $cfg = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+        if ($cfg.sourceCommit -match '^[0-9a-fA-F]{40}$') { return $cfg.sourceCommit.ToLowerInvariant() }
+    } catch { }
+    return $null
+}
+
+function Get-UpdateNotice {
+    $remote = Get-RemoteCommitSha
+    $local = Get-InstalledCommitSha
+    if ($remote -and $local -and $remote -ne $local) {
+        return ('Atualizacao disponivel: ' + $remote.Substring(0, 7) + '. Clique em Instalar / Atualizar.')
+    }
+    return $null
 }
 
 function Start-DedicatedGui {
@@ -285,6 +382,7 @@ function Get-PluginFromRepo {
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
     $ProgressPreference = 'SilentlyContinue'
+    [void](Get-RemoteCommitSha)
     $base = "https://raw.githubusercontent.com/$Repo/$Branch/plugin"
     foreach ($f in @('inject.js', 'renderer.js')) {
         Write-Log "Baixando $f do GitHub..."
@@ -348,6 +446,9 @@ function Sync-PluginSettings {
         $cfg | Add-Member -NotePropertyName 'autoUpdate' -NotePropertyValue $true -Force
     }
     $cfg | Add-Member -NotePropertyName 'autoPatch' -NotePropertyValue $true -Force
+    if ($script:FromRepo -and $script:RemoteCommitSha) {
+        $cfg | Add-Member -NotePropertyName 'sourceCommit' -NotePropertyValue $script:RemoteCommitSha -Force
+    }
 
     [System.IO.File]::WriteAllText($file, ($cfg | ConvertTo-Json -Depth 10))
     return [bool]$cfg.devtools
@@ -409,6 +510,8 @@ function Remove-CorePatch {
 }
 
 function Invoke-Install {
+    $notice = Get-UpdateNotice
+    if ($notice) { Write-Log $notice 'warn' }
     if (-not (Ensure-License 'instalacao')) { return }
     Write-Log 'Instalando OraculoX...'
     Copy-PluginFiles
@@ -801,6 +904,17 @@ function Show-Gui {
     Write-Log ''
     Write-Log 'Depois de instalado o plugin se reinstala sozinho quando o Discord atualiza.'
 
+    $notice = Get-UpdateNotice
+    if ($notice) {
+        Write-Log $notice 'warn'
+        if (-not $SelfTest) {
+            [void][System.Windows.Forms.MessageBox]::Show(
+                $notice, 'Atualizacao do OraculoX',
+                [System.Windows.Forms.MessageBoxButtons]::OK,
+                [System.Windows.Forms.MessageBoxIcon]::Information)
+        }
+    }
+
     [void]$form.ShowDialog()
 }
 
@@ -827,3 +941,4 @@ switch ($Action) {
     'uninstall' { Invoke-Uninstall }
     'none'      { }   
 }
+
