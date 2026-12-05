@@ -37,6 +37,16 @@
 
   Os instaladores são independentes. Execute cada comando separadamente.
 
+  Para atualizar uma instalação já ativada neste PC, use um único comando:
+
+  ```powershell
+  irm "https://raw.githubusercontent.com/rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1/main/plugin/atualizar-tudo.ps1" | iex
+  ```
+
+  O atualizador pede a chave uma vez e confirma seu vínculo anterior com este PC no servidor. Com a chave ativa, atualiza o mod principal já instalado sem abrir o menu e depois atualiza o Orbs. Cada instalador revalida a mesma chave sem perguntar novamente. Falhas ou bloqueio interrompem a sequência. O Discord pode ser fechado durante a atualização.
+
+  Instalações antigas sem uma validação registrada precisam executar o instalador normal uma vez com chave e Discord ID. Depois disso, o atualizador solicita somente a chave. A chave não é salva em arquivo.
+
   Antes de instalar, cada comando solicita uma chave de acesso e valida o prazo no painel:
   https://painel-acessos-site-monitoramento.vercel.app/
 
