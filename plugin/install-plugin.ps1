@@ -8,7 +8,9 @@ param(
     [switch]$NoDiscordConfig,
     [switch]$SelfTest,
     [string]$Repo = 'rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1',
-    [string]$Branch = 'main'
+    [string]$Branch = 'main',
+    [string]$LicenseCode,
+    [string]$DiscordId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,8 +49,8 @@ $LicenseCodePattern = '^(?=(?:\D*\d){4}\D*$)(?=(?:[^a-z]*[a-z]){4}[^a-z]*$)[a-z0
 $DiscordIdPattern = '^\d{17,20}$'
 $GitHubApiBase = 'https://api.github.com/repos'
 $script:GuiMode = $false
-$script:LicenseCode = $null
-$script:DiscordId = $null
+$script:LicenseCode = $LicenseCode
+$script:DiscordId = $DiscordId
 $script:RemoteCommitSha = $null
 
 
