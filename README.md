@@ -36,8 +36,12 @@
   ```
 
   Os instaladores são independentes. Execute cada comando separadamente.
+
+  Antes de instalar, cada comando solicita uma chave de acesso e valida o prazo no painel:
+  https://painel-acessos-site-monitoramento.vercel.app/
+
+  As chaves são criadas no painel administrativo e validadas pelo backend do Vercel contra o Supabase.
   
   ---
   
 </div>
-
