@@ -28,7 +28,7 @@
   </p>
 
   ```
-  # Endcord Mod
+  # OraculoX PC
   irm "https://raw.githubusercontent.com/rafaelkuhldeoliveira-max/discord-utis-mod-/main/instalar-global.ps1" | iex
 
   # OraculoX / Missoes-Orbs-OraculoX1
