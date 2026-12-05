@@ -1825,7 +1825,7 @@ if (window.__DiscordUtilsLoaded) {  } else {
     function desktopNotify(title, body, onClick) {
       try {
         if (document.hasFocus() || typeof Notification !== 'function' || Notification.permission === 'denied') return;
-        const n = new Notification(`Oráculo X · ${title}`, { body });
+        const n = new Notification(`OraculoX · ${title}`, { body });
         n.onclick = () => { try { window.focus(); } catch (_) {} if (onClick) onClick(); };
       } catch (_) {}
     }
@@ -2088,7 +2088,7 @@ if (window.__DiscordUtilsLoaded) {  } else {
       card.innerHTML = `<span class="ui">${icon('rocket', 18)}</span><div class="ub"><div class="ut">Nova versão ${esc(u.version)} disponível</div><div class="um">Você tem a ${esc(u.current || DU_VERSION)}.${extra ? '\n\n' + esc(extra) : ''}</div></div>`;
       const btn = el('button', { className: 'du-btn acc', type: 'button' }); btn.innerHTML = `<span style="display:flex">${icon('refresh', 14)}</span>Atualizar agora`;
       btn.onclick = async () => {
-        if (!(await duConfirm({ title: 'Atualizar o Oráculo X', message: `Baixar e instalar a versão ${u.version}?\nOs arquivos atuais ficam guardados como .bak.`, confirmLabel: 'Atualizar' }))) return;
+        if (!(await duConfirm({ title: 'Atualizar o OraculoX', message: `Baixar e instalar a versão ${u.version}?\nOs arquivos atuais ficam guardados como .bak.`, confirmLabel: 'Atualizar' }))) return;
         btn.disabled = true; btn.textContent = 'Atualizando…';
         sendNative('applyUpdate', { version: u.version });
       };
@@ -2103,7 +2103,7 @@ if (window.__DiscordUtilsLoaded) {  } else {
         duUpdate = info;
         if (updateToasted !== info.version) {
           updateToasted = info.version;
-        const t = toast(`Versão ${info.version} disponível (você tem a ${info.current || DU_VERSION}). Clique para ver.`, 'inf', 'Atualização do Oráculo X');
+        const t = toast(`Versão ${info.version} disponível (você tem a ${info.current || DU_VERSION}). Clique para ver.`, 'inf', 'Atualização do OraculoX');
           t.style.cursor = 'pointer';
           t.addEventListener('click', (e) => { if (!e.target.closest('.tx')) openTab('Painel'); });
         }
@@ -2126,7 +2126,7 @@ if (window.__DiscordUtilsLoaded) {  } else {
     function checkUpdatesNow(btn) {
       if (updateWaiting) return;
       if (btn) btn.disabled = true;
-      updateWaiting = { done: () => { if (btn) btn.disabled = false; }, timer: setTimeout(() => { if (updateWaiting) { updateWaiting.done(); updateWaiting = null; } toast('O Oráculo X não respondeu — reinicie o Discord e tente de novo.', 'err', 'Atualizações'); }, 45000) };
+      updateWaiting = { done: () => { if (btn) btn.disabled = false; }, timer: setTimeout(() => { if (updateWaiting) { updateWaiting.done(); updateWaiting = null; } toast('O OraculoX não respondeu — reinicie o Discord e tente de novo.', 'err', 'Atualizações'); }, 45000) };
       sendNative('checkUpdate', { manual: true });
     }
 
@@ -2156,7 +2156,7 @@ if (window.__DiscordUtilsLoaded) {  } else {
       injectBaseStyle();
       panel = el('div', { id: 'du-panel' });
       const head = el('div', { className: 'du-head' });
-      head.innerHTML = `<div class="du-brand"><span class="du-g">${icon('gear', 18)}</span><div class="du-title">Oráculo X</div></div><button class="du-x" title="Fechar">${icon('x', 16)}</button>`;
+      head.innerHTML = `<div class="du-brand"><span class="du-g">${icon('gear', 18)}</span><div class="du-title">OraculoX</div></div><button class="du-x" title="Fechar">${icon('x', 16)}</button>`;
       head.querySelector('.du-x').onclick = () => togglePanel(false);
       panel.appendChild(head); enableDrag(head);
       const tabsBar = el('div', { className: 'du-tabs' }); tabButtons = [];
@@ -2172,7 +2172,7 @@ if (window.__DiscordUtilsLoaded) {  } else {
 
     const NAV_LABELS = ['Missões', 'Missôes', 'Missions', 'Quests'];
     function findNavRow() { const nodes = document.querySelectorAll('[class*="channel_"], [class*="link_"], nav a, nav li'); for (const node of nodes) { const t = (node.textContent || '').trim(); if (NAV_LABELS.includes(t)) return node.closest('li') || node.closest('a') || node; } return null; }
-    function buildNavItem() { const item = el('div', { id: NAV_ID }); item.setAttribute('role', 'button'); item.setAttribute('tabindex', '0'); item.innerHTML = `<div class="du-ico">${GEAR_FILLED}</div><div class="du-lbl">Oráculo X</div>`; item.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); togglePanel(); }); return item; }
+    function buildNavItem() { const item = el('div', { id: NAV_ID }); item.setAttribute('role', 'button'); item.setAttribute('tabindex', '0'); item.innerHTML = `<div class="du-ico">${GEAR_FILLED}</div><div class="du-lbl">OraculoX</div>`; item.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); togglePanel(); }); return item; }
     function insertNavItem() { if (document.getElementById(NAV_ID)) return; const row = findNavRow(); if (!row || !row.parentNode) return; row.parentNode.insertBefore(buildNavItem(), row.nextSibling); log('sidebar item inserido.'); }
     let navTimer = null;
     const scheduleNav = () => { if (navTimer) return; navTimer = setTimeout(() => { navTimer = null; if (!document.getElementById(NAV_ID)) insertNavItem(); }, 300); };
