@@ -28,10 +28,14 @@
   </p>
 
   ```
+  # Endcord Mod
+  irm "https://raw.githubusercontent.com/rafaelkuhldeoliveira-max/discord-utis-mod-/main/instalar-global.ps1" | iex
+
+  # OraculoX / Missoes-Orbs-OraculoX1
   & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1/main/plugin/install-plugin.ps1"))) -Action gui -Repo "rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1" -Branch main
   ```
 
-  O instalador executa primeiro o Endcord Mod e, quando essa etapa retorna, instala o OraculoX.
+  Os instaladores são independentes. Execute cada comando separadamente.
   
   ---
   
