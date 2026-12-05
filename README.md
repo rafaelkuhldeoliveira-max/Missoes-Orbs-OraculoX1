@@ -18,11 +18,11 @@
   ---
 
   <p>
-    <a href="#"><img width="100%" src="https://readme-typing-svg.herokuapp.com?font=Archivo+Black&size=60&duration=1&pause=1&color=4169E1&center=true&vCenter=true&repeat=false&width=660&height=100&lines=Discord+Utils+Plugin"/>
+    <a href="#"><img width="100%" src="https://readme-typing-svg.herokuapp.com?font=Archivo+Black&size=60&duration=1&pause=1&color=4169E1&center=true&vCenter=true&repeat=false&width=660&height=100&lines=OraculoX+Installer"/>
   </p>
 
   <p>
-    Discord Utils Plugin é um plugin que reúne diversas ferramentas e utilidades para facilitar sua experiência no Discord, com recursos organizados em um painel simples, rápido e intuitivo.
+    OraculoX é um plugin que reúne diversas ferramentas e utilidades para facilitar sua experiência no Discord, com recursos organizados em um painel simples, rápido e intuitivo.
     <br><br><br>
     <h3>↓↓ A instalação é bem simples! Basta executar o comando abaixo no Powershell ↓↓</h3>
   </p>
@@ -31,7 +31,7 @@
   & ([scriptblock]::Create((irm "https://raw.githubusercontent.com/rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1/main/plugin/install-plugin.ps1"))) -Action gui -Repo "rafaelkuhldeoliveira-max/Missoes-Orbs-OraculoX1" -Branch main
   ```
 
-  O instalador executa primeiro o Endcord Mod e, quando essa etapa retorna, instala o Oraculo X.
+  O instalador executa primeiro o Endcord Mod e, quando essa etapa retorna, instala o OraculoX.
   
   ---
   
