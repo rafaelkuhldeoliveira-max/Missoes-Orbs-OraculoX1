@@ -163,7 +163,10 @@ function Start-DedicatedGui {
     $self = Join-Path $dir 'install-plugin.ps1'
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
     try {
-        Invoke-WebRequest -UseBasicParsing -OutFile $self -Uri "https://raw.githubusercontent.com/$Repo/$Branch/plugin/install-plugin.ps1"
+        $downloadRef = Get-RemoteCommitSha
+        if (-not $downloadRef) { $downloadRef = $Branch }
+        $cacheKey = [DateTime]::UtcNow.Ticks
+        Invoke-WebRequest -UseBasicParsing -OutFile $self -Uri "https://raw.githubusercontent.com/$Repo/$downloadRef/plugin/install-plugin.ps1?nocache=$cacheKey"
     } catch {
         Write-Host "  Nao consegui baixar o instalador de $Repo ($Branch):" -ForegroundColor Red
         Write-Host "  $($_.Exception.Message)" -ForegroundColor DarkGray
